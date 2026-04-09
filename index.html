@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Traductor Interactivo: Verbo IR</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .transition-all { transition: all 0.3s ease; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
+
+    <div id="app" class="max-w-2xl w-full">
+        <!-- El contenido se generará mediante JavaScript -->
+    </div>
+
+    <script>
+        const exercises = [
+            { id: 1, finnish: "Minne menet?", spanish: ["¿Adónde vas?", "Adonde vas"] },
+            { id: 2, finnish: "Menen kotiin.", spanish: ["Voy a casa"] },
+            { id: 3, finnish: "Mennään baariin.", spanish: ["Vamos al bar", "Vamos a un bar"] },
+            { id: 4, finnish: "Ystäväni menevät museoon.", spanish: ["Mis amigos van al museo", "Mis amigas van al museo", "Mis amigos/amigas van al museo"] },
+            { id: 5, finnish: "Lauantaina María menee juhliin.", spanish: ["El sábado María va a la fiesta", "El sábado María va a una fiesta"] },
+            { id: 6, finnish: "Menettekö tanssimaan tänään?", spanish: ["¿Vais a bailar hoy?", "¿Van a bailar hoy?", "Vais a bailar hoy", "Van a bailar hoy"] },
+            { id: 7, finnish: "Helmikuussa menemme lomalle Espanjaan.", spanish: ["En febrero vamos de vacaciones a España"] },
+            { id: 8, finnish: "Tiistaisin he menevät aina espanjan kurssille.", spanish: ["Los martes van siempre al curso de español", "Siempre van al curso de español los martes"] },
+            { id: 9, finnish: "Mennäänkö ostoksille huomenna?", spanish: ["¿Vamos de compras mañana?", "Vamos de compras mañana"] },
+            { id: 10, finnish: "Minne lapsesi menevät keskiviikkona?", spanish: ["¿Adónde van tus hijos el miércoles?", "¿Adónde van tus hijas el miércoles?"] },
+            { id: 11, finnish: "He menevät rannalle serkkujensa kanssa.", spanish: ["Van a la playa con sus primos", "Van a la playa con sus primas"] }
+        ];
+
+        let currentIndex = 0;
+        let score = 0;
+        let status = 'idle'; // idle, correct, incorrect
+        let showSolution = false;
+
+        const appContainer = document.getElementById('app');
+
+        function render() {
+            if (currentIndex >= exercises.length) {
+                renderFinished();
+                return;
+            }
+
+            const current = exercises[currentIndex];
+            
+            appContainer.innerHTML = `
+                <div class="bg-white rounded-3xl shadow-2xl overflow-hidden">
+                    <!-- Header -->
+                    <div class="bg-blue-600 p-6 text-white">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-sm font-medium opacity-80 uppercase tracking-wider">Verbo IR (Finlandés → Español)</span>
+                            <span class="text-sm font-bold bg-blue-500 py-1 px-3 rounded-full">${currentIndex + 1} / ${exercises.length}</span>
+                        </div>
+                        <h2 class="text-3xl font-bold mt-2">${current.finnish}</h2>
+                    </div>
+
+                    <!-- Content -->
+                    <div class="p-8">
+                        <div class="mb-6">
+                            <label class="block text-sm font-semibold text-gray-500 mb-2 uppercase tracking-tight">Tu traducción:</label>
+                            <input
+                                type="text"
+                                id="userAnswer"
+                                placeholder="Escribe la respuesta en español..."
+                                class="w-full p-4 text-xl border-2 rounded-2xl outline-none transition-all ${getStatusClasses()}"
+                                ${status === 'correct' ? 'disabled' : ''}
+                                autocomplete="off"
+                            >
+                        </div>
+
+                        <!-- Feedback -->
+                        ${renderFeedback()}
+                        ${renderSolution(current)}
+
+                        <!-- Actions -->
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            ${status !== 'correct' ? `
+                                <button onclick="checkAnswer()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-6 rounded-2xl shadow-lg transition-all">
+                                    Comprobar
+                                </button>
+                                <button onclick="toggleSolution()" class="sm:w-auto px-6 py-4 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-2xl transition-all">
+                                    <i data-lucide="help-circle"></i>
+                                </button>
+                            ` : `
+                                <button onclick="nextQuestion()" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-4 px-6 rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2">
+                                    Siguiente <i data-lucide="chevron-right"></i>
+                                </button>
+                            `}
+                        </div>
+                    </div>
+
+                    <!-- Footer Score -->
+                    <div class="bg-gray-50 px-8 py-4 border-t border-gray-100 text-center">
+                        <p class="text-gray-400 text-sm font-medium">Aciertos: ${score}</p>
+                    </div>
+                </div>
+            `;
+            
+            lucide.createIcons();
+            const input = document.getElementById('userAnswer');
+            if (input && status !== 'correct') {
+                input.focus();
+                input.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') checkAnswer();
+                });
+            } else if (status === 'correct') {
+                window.addEventListener('keypress', handleNextOnEnter);
+            }
+        }
+
+        function handleNextOnEnter(e) {
+            if (e.key === 'Enter') {
+                window.removeEventListener('keypress', handleNextOnEnter);
+                nextQuestion();
+            }
+        }
+
+        function getStatusClasses() {
+            if (status === 'correct') return 'border-green-500 bg-green-50';
+            if (status === 'incorrect') return 'border-red-400 bg-red-50';
+            return 'border-gray-200 focus:border-blue-400';
+        }
+
+        function renderFeedback() {
+            if (status === 'idle') return '';
+            const isCorrect = status === 'correct';
+            return `
+                <div class="flex items-start gap-3 p-4 rounded-xl mb-6 ${isCorrect ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                    <i data-lucide="${isCorrect ? 'check-circle' : 'x-circle'}" class="shrink-0 mt-1"></i>
+                    <div>
+                        <p class="font-bold">${isCorrect ? '¡Muy bien!' : 'No es exacto'}</p>
+                        ${!isCorrect ? '<p class="text-sm">Revisa la ortografía o pulsa el botón de ayuda.</p>' : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSolution(current) {
+            if (!showSolution) return '';
+            return `
+                <div class="mb-6 p-4 bg-yellow-50 border-l-4 border-yellow-400 rounded-r-xl">
+                    <p class="text-sm text-yellow-700 font-bold uppercase mb-1">Posibles respuestas:</p>
+                    <ul class="list-disc list-inside text-yellow-900 italic">
+                        ${current.spanish.map(ans => `<li>${ans}</li>`).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+
+        function checkAnswer() {
+            const input = document.getElementById('userAnswer');
+            const val = input.value.trim();
+            if (!val) return;
+
+            const current = exercises[currentIndex];
+            const normalizedUser = val.toLowerCase().replace(/[¿?]/g, '');
+            
+            const isCorrect = current.spanish.some(ans => 
+                ans.toLowerCase().replace(/[¿?]/g, '').trim() === normalizedUser
+            );
+
+            if (isCorrect) {
+                status = 'correct';
+                score++;
+            } else {
+                status = 'incorrect';
+            }
+            render();
+            if (status === 'correct') {
+                document.getElementById('userAnswer').value = val; // Mantener texto al re-renderizar
+            }
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            status = 'idle';
+            showSolution = false;
+            render();
+        }
+
+        function toggleSolution() {
+            showSolution = !showSolution;
+            render();
+        }
+
+        function renderFinished() {
+            appContainer.innerHTML = `
+                <div class="bg-white p-8 rounded-2xl shadow-xl max-w-md mx-auto w-full text-center">
+                    <div class="text-6xl mb-4">🎉</div>
+                    <h1 class="text-2xl font-bold text-gray-800 mb-2">¡Completado!</h1>
+                    <p class="text-gray-600 mb-6">Has terminado todos los ejercicios de "Ir".</p>
+                    <div class="text-4xl font-bold text-blue-600 mb-8">${score} / ${exercises.length}</div>
+                    <button onclick="location.reload()" class="flex items-center justify-center w-full gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl transition-all">
+                        <i data-lucide="refresh-cw"></i> Intentar de nuevo
+                    </button>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        // Iniciar app
+        render();
+    </script>
+</body>
+</html>
